@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio Backtester — Julian Quevedo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,700;1,400;1,500&family=Inter:wght@300;400;500;600&display=swap" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #ffffff;
+      --bg2:      #f8f8f6;
+      --text:     #111111;
+      --dim:      #6b7280;
+      --dimmer:   #9ca3af;
+      --accent:   #1d4ed8;
+      --accent2:  #1e40af;
+      --green:    #16a34a;
+      --red:      #dc2626;
+      --border:   #e5e7eb;
+      --card:     #ffffff;
+      --ff-h:     'Playfair Display', serif;
+      --ff-b:     'Inter', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--ff-b);
+      font-size: 15px;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── Subtle mesh background ─────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: -1;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(29,78,216,.055) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 90%, rgba(22,163,74,.04) 0%, transparent 55%),
+        #ffffff;
+    }
+
+    /* ── Nav ────────────────────────────────────────────── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0 60px; height: 68px;
+      background: rgba(255,255,255,.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      transition: box-shadow .3s;
+    }
+    nav.scrolled { box-shadow: 0 1px 20px rgba(0,0,0,.07); }
+
+    .nav-brand {
+      font-family: var(--ff-h); font-size: 17px; font-weight: 500;
+      color: var(--text); text-decoration: none; letter-spacing: -.01em;
+    }
+    .nav-links { display: flex; gap: 36px; align-items: center; }
+    .nav-links a {
+      font-size: 13px; font-weight: 500; letter-spacing: .02em;
+      color: var(--dim); text-decoration: none; transition: color .2s;
+    }
+    .nav-links a:hover, .nav-links a.active { color: var(--text); }
+    .nav-cta {
+      background: var(--text) !important; color: #fff !important;
+      padding: 9px 20px; font-size: 13px !important;
+      transition: background .2s !important;
+    }
+    .nav-cta:hover { background: #333 !important; color: #fff !important; }
+
+    /* ── Hero ───────────────────────────────────────────── */
+    .hero {
+      min-height: 100vh;
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 120px 60px 80px;
+      max-width: 1100px; margin: 0 auto;
+    }
+
+    .hero-label {
+      font-size: 11px; font-weight: 600; letter-spacing: .16em;
+      text-transform: uppercase; color: var(--accent);
+      margin-bottom: 32px; display: flex; align-items: center; gap: 12px;
+    }
+    .hero-label::before {
+      content: ''; width: 32px; height: 1px; background: var(--accent);
+    }
+
+    .hero h1 {
+      font-family: var(--ff-h);
+      font-size: clamp(48px, 7vw, 88px);
+      font-weight: 400; line-height: 1.08;
+      letter-spacing: -.025em;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+    .hero h1 em { font-style: italic; color: var(--accent); }
+
+    /* Typing animation row */
+    .typing-row {
+      font-family: var(--ff-h);
+      font-size: clamp(28px, 4vw, 52px);
+      font-weight: 400; font-style: italic;
+      color: var(--dim); line-height: 1.15;
+      margin-bottom: 48px;
+      min-height: 1.3em;
+    }
+    #typed-text { color: var(--text); }
+    .cursor {
+      display: inline-block; width: 2px; height: .85em;
+      background: var(--accent); margin-left: 2px;
+      vertical-align: text-bottom;
+      animation: blink .85s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .hero-sub {
+      font-size: 16px; color: var(--dim); line-height: 1.75;
+      max-width: 520px; margin-bottom: 52px;
+    }
+
+    .hero-btns { display: flex; gap: 16px; flex-wrap: wrap; }
+    .btn-primary {
+      background: var(--text); color: #fff;
+      padding: 14px 32px; font-size: 14px; font-weight: 500;
+      text-decoration: none; letter-spacing: .02em;
+      transition: background .2s, transform .15s;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-primary:hover { background: #222; transform: translateY(-1px); }
+    .btn-secondary {
+      border: 1px solid var(--border); color: var(--text);
+      padding: 14px 32px; font-size: 14px; font-weight: 500;
+      text-decoration: none; letter-spacing: .02em;
+      transition: border-color .2s, transform .15s;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-secondary:hover { border-color: #aaa; transform: translateY(-1px); }
+
+    .hero-stats {
+      display: flex; gap: 48px; margin-top: 80px;
+      padding-top: 40px; border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .stat-item {}
+    .stat-num {
+      font-family: var(--ff-h); font-size: 36px; font-weight: 500;
+      color: var(--text); line-height: 1;
+    }
+    .stat-num.green { color: var(--green); }
+    .stat-label { font-size: 12px; color: var(--dimmer); margin-top: 6px; letter-spacing: .04em; }
+
+    /* ── Section base ───────────────────────────────────── */
+    .section { padding: 100px 60px; max-width: 1100px; margin: 0 auto; }
+    .section-rule {
+      font-size: 10px; font-weight: 600; letter-spacing: .2em;
+      text-transform: uppercase; color: var(--dimmer);
+      display: flex; align-items: center; gap: 14px; margin-bottom: 56px;
+    }
+    .section-rule::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* ── How it works ───────────────────────────────────── */
+    .steps { display: grid; grid-template-columns: repeat(3,1fr); gap: 1px; background: var(--border); }
+    @media(max-width:700px){ .steps{grid-template-columns:1fr;} }
+    .step {
+      background: var(--bg); padding: 44px 36px;
+      transition: background .2s;
+    }
+    .step:hover { background: var(--bg2); }
+    .step-num {
+      font-family: var(--ff-h); font-size: 48px; font-weight: 400;
+      color: var(--border); line-height: 1; margin-bottom: 20px;
+    }
+    .step h3 {
+      font-family: var(--ff-h); font-size: 22px; font-weight: 500;
+      margin-bottom: 12px; color: var(--text);
+    }
+    .step p { font-size: 14px; color: var(--dim); line-height: 1.7; }
+
+    /* ── Features ───────────────────────────────────────── */
+    .features { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+    @media(max-width:700px){ .features{grid-template-columns:1fr;} }
+    .feat {
+      padding: 36px; border: 1px solid var(--border);
+      transition: border-color .2s, transform .2s;
+    }
+    .feat:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .feat-icon { font-size: 22px; margin-bottom: 16px; }
+    .feat h3 {
+      font-family: var(--ff-h); font-size: 20px; font-weight: 500;
+      margin-bottom: 10px; color: var(--text);
+    }
+    .feat p { font-size: 14px; color: var(--dim); line-height: 1.7; }
+
+    /* ── About ──────────────────────────────────────────── */
+    .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
+    @media(max-width:800px){ .about-grid{grid-template-columns:1fr;gap:40px;} }
+    .about-img {
+      aspect-ratio: 4/5; background: var(--bg2);
+      border: 1px solid var(--border); overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .about-img img { width:100%; height:100%; object-fit:cover; }
+    .about-placeholder {
+      font-family: var(--ff-h); font-size: 80px; color: var(--border);
+    }
+    .about-text h2 {
+      font-family: var(--ff-h); font-size: clamp(32px,4vw,52px);
+      font-weight: 400; line-height: 1.1; margin-bottom: 24px;
+    }
+    .about-text h2 em { font-style: italic; color: var(--accent); }
+    .about-text p {
+      font-size: 15px; color: var(--dim); line-height: 1.8;
+      margin-bottom: 18px;
+    }
+    .about-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+    .tag {
+      font-size: 11px; font-weight: 500; letter-spacing: .08em;
+      padding: 6px 14px; border: 1px solid var(--border);
+      color: var(--dim); text-transform: uppercase;
+    }
+    .tag.accent { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Metrics preview ────────────────────────────────── */
+    .metrics-preview {
+      background: var(--bg2); border: 1px solid var(--border);
+      padding: 40px; display: grid;
+      grid-template-columns: repeat(4,1fr); gap: 1px;
+    }
+    @media(max-width:700px){ .metrics-preview{grid-template-columns:repeat(2,1fr);} }
+    .metric-block {
+      padding: 24px; background: var(--bg2);
+    }
+    .metric-block:not(:last-child) { border-right: 1px solid var(--border); }
+    .metric-label { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--dimmer); margin-bottom: 10px; }
+    .metric-val {
+      font-family: var(--ff-h); font-size: 30px; font-weight: 500; color: var(--text);
+    }
+    .metric-val.up { color: var(--green); }
+    .metric-val.down { color: var(--red); }
+    .metric-sub { font-size: 11px; color: var(--dimmer); margin-top: 4px; }
+
+    /* ── CTA ────────────────────────────────────────────── */
+    .cta-block {
+      text-align: center; padding: 100px 60px;
+      background: var(--text); color: #fff;
+    }
+    .cta-block h2 {
+      font-family: var(--ff-h); font-size: clamp(32px,5vw,60px);
+      font-weight: 400; font-style: italic; line-height: 1.1;
+      margin-bottom: 20px; color: #fff;
+    }
+    .cta-block p { font-size: 16px; color: rgba(255,255,255,.55); margin-bottom: 40px; }
+    .btn-light {
+      background: #fff; color: var(--text);
+      padding: 15px 36px; font-size: 14px; font-weight: 600;
+      text-decoration: none; letter-spacing: .03em;
+      display: inline-flex; align-items: center; gap: 8px;
+      transition: background .2s, transform .15s;
+    }
+    .btn-light:hover { background: #f0f0f0; transform: translateY(-1px); }
+
+    /* ── Footer ─────────────────────────────────────────── */
+    footer {
+      padding: 44px 60px;
+      display: flex; justify-content: space-between; align-items: center;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap; gap: 16px;
+    }
+    footer p { font-size: 12px; color: var(--dimmer); }
+    footer a { color: var(--dim); text-decoration: none; font-size: 12px; transition: color .2s; }
+    footer a:hover { color: var(--text); }
+    .footer-links { display: flex; gap: 24px; }
+
+    .wiki-term { color: inherit; text-decoration: none; }
+    .wiki-term:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--dim); }
+  </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav id="nav">
+  <a class="nav-brand" href="index.html">Portfolio Backtester</a>
+  <div class="nav-links">
+    <a href="index.html" class="active">Home</a>
+    <a href="#how-it-works">How It Works</a>
+    <a href="#about">About</a>
+    <a href="tool.html" class="nav-cta">Launch Tool →</a>
+  </div>
+</nav>
+
+<!-- Hero -->
+<div class="hero">
+  <div class="hero-label">Financial Engineering Project</div>
+  <h1>See what your<br>portfolio <em>could</em><br>have done.</h1>
+  <div class="typing-row">
+    What if you'd bought&nbsp;<span id="typed-text"></span><span class="cursor"></span>
+  </div>
+  <p class="hero-sub">
+    Enter any <a href="https://en.wikipedia.org/wiki/Ticker_symbol" target="_blank" rel="noopener" class="wiki-term">stock tickers</a>, set your weights, pick a date range —
+    and get a full breakdown of <a href="https://en.wikipedia.org/wiki/Rate_of_return" target="_blank" rel="noopener" class="wiki-term">returns</a>, <a href="https://en.wikipedia.org/wiki/Drawdown_(economics)" target="_blank" rel="noopener" class="wiki-term">drawdown</a>, <a href="https://en.wikipedia.org/wiki/Sharpe_ratio" target="_blank" rel="noopener" class="wiki-term">Sharpe ratio</a>, and how you'd
+    compare against the <a href="https://en.wikipedia.org/wiki/S%26P_500" target="_blank" rel="noopener" class="wiki-term">S&amp;P 500</a>. No sign-up. No cost. Real data.
+  </p>
+  <div class="hero-btns">
+    <a href="tool.html" class="btn-primary">Run a Backtest →</a>
+    <a href="#how-it-works" class="btn-secondary">How it works</a>
+  </div>
+  <div class="hero-stats">
+    <div class="stat-item">
+      <div class="stat-num green">+1,847%</div>
+      <div class="stat-label">NVDA 5-year return</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">0.94</div>
+      <div class="stat-label">Example Sharpe ratio</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">−18.4%</div>
+      <div class="stat-label">Max drawdown (60/40)</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num green">Built from scratch</div>
+      <div class="stat-label">No libraries, real math</div>
+    </div>
+  </div>
+</div>
+
+<!-- How It Works -->
+<div id="how-it-works" style="background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+  <div class="section">
+    <div class="section-rule">How It Works</div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">01</div>
+        <h3>Enter your tickers</h3>
+        <p>Type in up to 5 stock or ETF symbols and set the weight of each in your portfolio. Go 100% single-stock or build a diversified mix.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <h3>Pick your range</h3>
+        <p>Choose any date range from 1 month to 10 years. The tool pulls real historical price data and accounts for compounding returns.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <h3>Read the results</h3>
+        <p>Get an equity curve chart, total return, annualized return, Sharpe ratio, max drawdown, and side-by-side comparison to the S&P 500.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Metrics Preview -->
+<div class="section">
+  <div class="section-rule">What You Get</div>
+  <div class="metrics-preview">
+    <div class="metric-block">
+      <div class="metric-label">Total Return</div>
+      <div class="metric-val up">+312.4%</div>
+      <div class="metric-sub">vs. +98.1% S&P 500</div>
+    </div>
+    <div class="metric-block">
+      <div class="metric-label">Annualized</div>
+      <div class="metric-val up">+32.6%</div>
+      <div class="metric-sub">CAGR over 5yr</div>
+    </div>
+    <div class="metric-block">
+      <div class="metric-label">Sharpe Ratio</div>
+      <div class="metric-val">1.42</div>
+      <div class="metric-sub">Risk-adjusted return</div>
+    </div>
+    <div class="metric-block">
+      <div class="metric-label">Max Drawdown</div>
+      <div class="metric-val down">−34.2%</div>
+      <div class="metric-sub">Worst peak-to-trough</div>
+    </div>
+  </div>
+
+  <div class="features" style="margin-top:40px;">
+    <div class="feat">
+      <div class="feat-icon">📈</div>
+      <h3>Equity Curve</h3>
+      <p>A live chart showing how $10,000 invested would have grown (or shrunk) over your chosen period, updated as you adjust weights.</p>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">⚡</div>
+      <h3>vs. S&P 500 Benchmark</h3>
+      <p>Every backtest runs alongside the SPY benchmark so you can immediately see whether your allocation actually beat the market.</p>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">📐</div>
+      <h3>Sharpe & Drawdown</h3>
+      <p>Return alone is misleading. Sharpe ratio measures return per unit of risk. Max drawdown shows the worst loss you'd have survived.</p>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">🔁</div>
+      <h3>Moving Average Strategy</h3>
+      <p>Toggle a 50/200-day moving average crossover to see if timing the market beats holding through every crash and recovery.</p>
+    </div>
+  </div>
+</div>
+
+<!-- About -->
+<div id="about" style="border-top:1px solid var(--border); background:var(--bg2);">
+  <div class="section">
+    <div class="section-rule">About</div>
+    <div class="about-grid">
+      <div class="about-img">
+        <div class="about-placeholder">JQ</div>
+      </div>
+      <div class="about-text">
+        <h2>Built by a student<br>who <em>actually</em><br>reads the footnotes.</h2>
+        <p>
+          I'm Julian Quevedo — a junior at Cypress Ridge High School in Houston, TX.
+          I'm interested in CS and finance, which is surprisingly rarer in the real
+          world than I had originally thought.
+        </p>
+        <p>
+          I built this after finishing a Black-Scholes options pricing model from scratch.
+          BSM prices a single option. This tool is uniquely different than that — it shows
+          how the whole portfolio would behave over time.
+        </p>
+        <p>
+          Everything here is vanilla JavaScript — I didn't use frameworks, and I implemented
+          the math by hand, so I could learn what's actually being measured.
+        </p>
+        <div class="about-tags">
+          <span class="tag accent">CS + Finance</span>
+          <span class="tag">Houston, TX</span>
+          <span class="tag">BJJ / Muay Thai</span>
+          <span class="tag">CS50</span>
+          <span class="tag">Black-Scholes →</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CTA -->
+<div class="cta-block">
+  <h2>Run your first backtest<br>in under a minute.</h2>
+  <p>No account. No API key. Just tickers, weights, and results.</p>
+  <a href="tool.html" class="btn-light">Launch the Tool →</a>
+</div>
+
+<!-- Footer -->
+<footer>
+  <p>Portfolio Backtester — Julian Quevedo © 2026</p>
+  <div class="footer-links">
+    <a href="https://cashredo.github.io/julianq.dev" target="_blank">Portfolio ↗</a>
+    <a href="https://github.com/cashredo" target="_blank">GitHub ↗</a>
+    <a href="https://optionsvisualizer.netlify.app/" target="_blank">Black-Scholes ↗</a>
+  </div>
+</footer>
+
+<script>
+// ── Nav scroll shadow ──────────────────────────────────
+window.addEventListener('scroll', () => {
+  document.getElementById('nav').classList.toggle('scrolled', window.scrollY > 10);
+});
+
+// ── Typing animation ───────────────────────────────────
+const phrases = [
+  'NVDA in January 2020?',
+  'SPY after the 2020 crash?',
+  'a 60/40 portfolio in 2022?',
+  'BTC at the start of 2023?',
+  'AAPL and MSFT in equal weight?',
+  'gold during the rate hikes?',
+];
+let pi = 0, ci = 0, deleting = false;
+const el = document.getElementById('typed-text');
+
+function type() {
+  const phrase = phrases[pi];
+  if (!deleting) {
+    el.textContent = phrase.slice(0, ++ci);
+    if (ci === phrase.length) { deleting = true; setTimeout(type, 2200); return; }
+    setTimeout(type, 52);
+  } else {
+    el.textContent = phrase.slice(0, --ci);
+    if (ci === 0) { deleting = false; pi = (pi + 1) % phrases.length; setTimeout(type, 400); return; }
+    setTimeout(type, 28);
+  }
+}
+setTimeout(type, 800);
+</script>
+</body>
+</html>

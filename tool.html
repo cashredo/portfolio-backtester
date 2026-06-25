@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Run Backtest — Portfolio Backtester</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,700;1,400;1,500&family=Inter:wght@300;400;500;600&display=swap" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="config.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #ffffff;
+      --bg2:     #f8f8f6;
+      --text:    #111111;
+      --dim:     #6b7280;
+      --dimmer:  #9ca3af;
+      --accent:  #1d4ed8;
+      --green:   #16a34a;
+      --red:     #dc2626;
+      --border:  #e5e7eb;
+      --ff-h:    'Playfair Display', serif;
+      --ff-b:    'Inter', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: var(--ff-b); font-size: 15px; line-height: 1.6;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: -1;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(29,78,216,.05) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 90%, rgba(22,163,74,.035) 0%, transparent 55%),
+        #ffffff;
+    }
+
+    /* ── Nav ────────────────────────────────────────── */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0 60px; height: 68px;
+      background: rgba(255,255,255,.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-brand { font-family: var(--ff-h); font-size: 17px; font-weight: 500; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; gap: 36px; align-items: center; }
+    .nav-links a { font-size: 13px; font-weight: 500; color: var(--dim); text-decoration: none; transition: color .2s; }
+    .nav-links a:hover, .nav-links a.active { color: var(--text); }
+    .nav-back { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); text-decoration: none; transition: color .2s; }
+    .nav-back:hover { color: var(--text); }
+
+    /* ── Page header ────────────────────────────────── */
+    .page-header {
+      padding: 64px 60px 40px;
+      max-width: 1100px; margin: 0 auto;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-header h1 {
+      font-family: var(--ff-h); font-size: clamp(32px, 5vw, 56px);
+      font-weight: 400; line-height: 1.1; margin-bottom: 12px;
+    }
+    .page-header h1 em { font-style: italic; color: var(--accent); }
+    .page-header p { font-size: 14px; color: var(--dim); }
+
+    /* ── Main layout ────────────────────────────────── */
+    .main { max-width: 1100px; margin: 0 auto; padding: 48px 60px 80px; }
+
+    /* ── Input panel ────────────────────────────────── */
+    .panel {
+      border: 1px solid var(--border); padding: 40px;
+      margin-bottom: 40px; background: var(--bg);
+    }
+    .panel-label {
+      font-size: 10px; font-weight: 600; letter-spacing: .18em;
+      text-transform: uppercase; color: var(--dimmer);
+      margin-bottom: 28px; display: flex; align-items: center; gap: 12px;
+    }
+    .panel-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* Ticker rows */
+    #ticker-rows { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+    .ticker-row {
+      display: grid; grid-template-columns: 1fr 90px 36px; gap: 10px; align-items: center;
+    }
+    .ticker-row input[type=text] {
+      font-family: var(--ff-b); font-size: 14px; font-weight: 500;
+      border: 1px solid var(--border); padding: 11px 14px;
+      color: var(--text); background: var(--bg2); outline: none;
+      text-transform: uppercase; letter-spacing: .06em;
+      transition: border-color .2s;
+    }
+    .ticker-row input[type=text]::placeholder { color: var(--dimmer); text-transform: none; letter-spacing: 0; font-weight: 400; }
+    .ticker-row input[type=text]:focus { border-color: var(--accent); background: #fff; }
+    .weight-wrap { position: relative; }
+    .weight-wrap input[type=number] {
+      font-family: var(--ff-b); font-size: 14px; font-weight: 500;
+      border: 1px solid var(--border); padding: 11px 28px 11px 14px;
+      width: 100%; color: var(--text); background: var(--bg2); outline: none;
+      transition: border-color .2s; -moz-appearance: textfield;
+    }
+    .weight-wrap input::-webkit-outer-spin-button,
+    .weight-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .weight-wrap input:focus { border-color: var(--accent); background: #fff; }
+    .weight-wrap::after { content: '%'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--dimmer); pointer-events: none; }
+    .btn-remove {
+      width: 36px; height: 36px; border: 1px solid var(--border);
+      background: transparent; color: var(--dimmer); cursor: pointer;
+      font-size: 16px; display: flex; align-items: center; justify-content: center;
+      transition: border-color .2s, color .2s;
+    }
+    .btn-remove:hover { border-color: var(--red); color: var(--red); }
+    .btn-add {
+      font-size: 12px; font-weight: 500; letter-spacing: .06em;
+      color: var(--accent); background: transparent; border: 1px dashed rgba(29,78,216,.3);
+      padding: 9px 18px; cursor: pointer; transition: border-color .2s, background .2s;
+      font-family: var(--ff-b);
+    }
+    .btn-add:hover { border-color: var(--accent); background: rgba(29,78,216,.04); }
+
+    .weight-total {
+      font-size: 12px; margin-top: 10px; margin-bottom: 24px;
+      color: var(--dimmer);
+    }
+    .weight-total span { font-weight: 600; }
+    .weight-total span.ok  { color: var(--green); }
+    .weight-total span.bad { color: var(--red); }
+
+    /* Range + investment row */
+    .options-row { display: grid; grid-template-columns: auto 1fr auto; gap: 32px; align-items: start; margin-top: 28px; }
+    @media(max-width:700px){ .options-row{grid-template-columns:1fr;} }
+
+    .opt-group label {
+      display: block; font-size: 10px; font-weight: 600; letter-spacing: .14em;
+      text-transform: uppercase; color: var(--dimmer); margin-bottom: 10px;
+    }
+    .range-btns { display: flex; gap: 6px; }
+    .range-btn {
+      font-family: var(--ff-b); font-size: 12px; font-weight: 500;
+      padding: 8px 14px; border: 1px solid var(--border);
+      background: transparent; color: var(--dim); cursor: pointer;
+      transition: all .15s;
+    }
+    .range-btn.active, .range-btn:hover {
+      background: var(--text); color: #fff; border-color: var(--text);
+    }
+    .investment-input { position: relative; }
+    .investment-input::before {
+      content: '$'; position: absolute; left: 14px; top: 50%;
+      transform: translateY(-50%); font-size: 14px; color: var(--dimmer);
+    }
+    .investment-input input {
+      font-family: var(--ff-b); font-size: 14px; font-weight: 500;
+      border: 1px solid var(--border); padding: 11px 14px 11px 26px;
+      color: var(--text); background: var(--bg2); outline: none;
+      transition: border-color .2s; width: 140px;
+    }
+    .investment-input input:focus { border-color: var(--accent); background: #fff; }
+
+    .strategy-toggle { display: flex; align-items: center; gap: 10px; margin-top: 12px; cursor: pointer; }
+    .strategy-toggle input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+    .strategy-toggle span { font-size: 13px; color: var(--dim); }
+
+    /* Run button */
+    .run-wrap { margin-top: 36px; display: flex; align-items: center; gap: 20px; }
+    .btn-run {
+      font-family: var(--ff-b); font-size: 14px; font-weight: 600;
+      background: var(--text); color: #fff; border: none;
+      padding: 15px 40px; cursor: pointer; letter-spacing: .03em;
+      transition: background .2s, transform .15s;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .btn-run:hover { background: #222; transform: translateY(-1px); }
+    .btn-run:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+    .run-hint { font-size: 12px; color: var(--dimmer); }
+
+    /* ── Loading ─────────────────────────────────────── */
+    #loading {
+      display: none; padding: 48px 0;
+      text-align: center; border: 1px solid var(--border);
+      margin-bottom: 40px;
+    }
+    #loading p { font-size: 13px; color: var(--dim); margin-top: 16px; }
+    .spinner {
+      width: 32px; height: 32px; border: 2px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin .7s linear infinite; margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Error ───────────────────────────────────────── */
+    #error-box {
+      display: none; padding: 20px 28px; border: 1px solid #fca5a5;
+      background: #fff5f5; margin-bottom: 32px;
+    }
+    #error-box p { font-size: 13px; color: var(--red); }
+
+    /* ── Results ─────────────────────────────────────── */
+    #results { display: none; }
+
+    .metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 1px; background: var(--border); margin-bottom: 40px; }
+    @media(max-width:700px){ .metrics{grid-template-columns:repeat(2,1fr);} }
+    .metric {
+      background: var(--bg); padding: 32px 28px;
+      transition: background .2s;
+    }
+    .metric:hover { background: var(--bg2); }
+    .metric-lbl { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--dimmer); margin-bottom: 12px; }
+    .metric-val { font-family: var(--ff-h); font-size: 36px; font-weight: 500; line-height: 1; }
+    .metric-val.up { color: var(--green); }
+    .metric-val.down { color: var(--red); }
+    .metric-val.neutral { color: var(--text); }
+    .metric-sub { font-size: 11px; color: var(--dimmer); margin-top: 8px; }
+
+    /* Chart */
+    .chart-wrap {
+      border: 1px solid var(--border); padding: 36px 32px 28px;
+      margin-bottom: 32px;
+    }
+    .chart-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 24px; }
+    .chart-title { font-family: var(--ff-h); font-size: 22px; font-weight: 500; }
+    .chart-legend { display: flex; gap: 20px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    /* Log terminal */
+    .log-wrap {
+      border: 1px solid var(--border); background: #0f0f0f;
+      padding: 24px 28px;
+    }
+    .log-header { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: #555; margin-bottom: 14px; }
+    #log-out { font-family: 'Courier New', monospace; font-size: 11px; color: #aaa; line-height: 1.9; white-space: pre-wrap; }
+    .log-acc { color: #1d4ed8; }
+    .log-ok  { color: #16a34a; }
+    .log-warn{ color: #f59e0b; }
+    .log-dim { color: #555; }
+
+    /* Footer */
+    footer {
+      padding: 44px 60px; display: flex; justify-content: space-between;
+      align-items: center; border-top: 1px solid var(--border); flex-wrap: wrap; gap: 16px;
+    }
+    footer p { font-size: 12px; color: var(--dimmer); }
+    footer a { color: var(--dim); text-decoration: none; font-size: 12px; transition: color .2s; }
+    footer a:hover { color: var(--text); }
+    .footer-links { display: flex; gap: 24px; }
+
+    /* Rain button */
+    .rain-btn {
+      display: flex; align-items: center; gap: 7px;
+      font-family: var(--ff-b); font-size: 12px; font-weight: 500;
+      color: var(--dim); background: transparent; border: 1px solid var(--border);
+      padding: 7px 14px; cursor: pointer; transition: all .2s; letter-spacing: .02em;
+    }
+    .rain-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .rain-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(29,78,216,.05); }
+    .rain-icon { font-size: 14px; transition: transform .3s; }
+    .rain-btn.active .rain-icon { animation: sway .8s ease-in-out infinite alternate; }
+    @keyframes sway { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-brand" href="index.html">Portfolio Backtester</a>
+  <div class="nav-links">
+    <a href="index.html">Home</a>
+    <a href="index.html#about">About</a>
+    <a href="tool.html" class="active">Tool</a>
+    <button class="rain-btn" id="rain-btn" title="Toggle rain ambience">
+      <span class="rain-icon">🌧</span>
+      <span id="rain-label">Rain</span>
+    </button>
+  </div>
+</nav>
+
+<div class="page-header">
+  <h1>Run a <em>backtest.</em></h1>
+  <p>Enter tickers + weights → get real historical performance vs. the S&amp;P 500.</p>
+</div>
+
+<div class="main">
+
+  <!-- ── Input Panel ── -->
+  <div class="panel">
+    <div class="panel-label">01 — Your Portfolio</div>
+
+    <div id="ticker-rows">
+      <!-- rows injected by JS -->
+    </div>
+    <button class="btn-add" id="btn-add-ticker">+ Add ticker</button>
+    <div class="weight-total">Total weight: <span id="weight-sum">100</span>% — must equal 100%</div>
+
+    <div class="panel-label" style="margin-top:8px;">02 — Settings</div>
+    <div class="options-row">
+      <div class="opt-group">
+        <label>Date Range</label>
+        <div class="range-btns">
+          <button class="range-btn" data-range="1y">1Y</button>
+          <button class="range-btn active" data-range="3y">3Y</button>
+          <button class="range-btn" data-range="5y">5Y</button>
+          <button class="range-btn" data-range="10y">10Y</button>
+        </div>
+      </div>
+      <div class="opt-group">
+        <label>Initial Investment</label>
+        <div class="investment-input">
+          <input type="number" id="initial-inv" value="10000" min="100" step="100" />
+        </div>
+      </div>
+      <div class="opt-group">
+        <label>Strategy</label>
+        <label class="strategy-toggle">
+          <input type="checkbox" id="ma-toggle" />
+          <span>50/200-day MA crossover</span>
+        </label>
+        <p style="font-size:11px;color:var(--dimmer);margin-top:6px;max-width:220px;">
+          Compare buy-and-hold vs. moving-average timing
+        </p>
+      </div>
+    </div>
+
+    <div class="run-wrap">
+      <button class="btn-run" id="btn-run">
+        <span>Run Backtest</span>
+        <span>→</span>
+      </button>
+      <span class="run-hint">Fetches real data from Finnhub</span>
+    </div>
+  </div>
+
+  <!-- ── Loading ── -->
+  <div id="loading">
+    <div class="spinner"></div>
+    <p id="loading-msg">Fetching price data…</p>
+  </div>
+
+  <!-- ── Error ── -->
+  <div id="error-box">
+    <p id="error-msg"></p>
+  </div>
+
+  <!-- ── Results ── -->
+  <div id="results">
+    <div class="metrics" id="metrics-grid">
+      <div class="metric">
+        <div class="metric-lbl">Total Return</div>
+        <div class="metric-val" id="m-total">—</div>
+        <div class="metric-sub" id="m-total-sub"></div>
+      </div>
+      <div class="metric">
+        <div class="metric-lbl">Annualized (CAGR)</div>
+        <div class="metric-val" id="m-cagr">—</div>
+        <div class="metric-sub" id="m-cagr-sub"></div>
+      </div>
+      <div class="metric">
+        <div class="metric-lbl">Sharpe Ratio</div>
+        <div class="metric-val" id="m-sharpe">—</div>
+        <div class="metric-sub">Risk-adjusted return</div>
+      </div>
+      <div class="metric">
+        <div class="metric-lbl">Max Drawdown</div>
+        <div class="metric-val" id="m-drawdown">—</div>
+        <div class="metric-sub">Worst peak-to-trough</div>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-header">
+        <div class="chart-title">Equity Curve</div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#1d4ed8"></div> Your Portfolio</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#9ca3af"></div> S&amp;P 500 (SPY)</div>
+          <div class="legend-item" id="legend-ma" style="display:none"><div class="legend-dot" style="background:#f59e0b"></div> MA Strategy</div>
+        </div>
+      </div>
+      <canvas id="equity-chart" height="320"></canvas>
+    </div>
+
+    <div class="log-wrap">
+      <div class="log-header">Computation Log</div>
+      <pre id="log-out"></pre>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <p>Portfolio Backtester — Julian Quevedo © 2026</p>
+  <div class="footer-links">
+    <a href="index.html">← Home</a>
+    <a href="https://cashredo.github.io/julianq.dev" target="_blank">Portfolio ↗</a>
+    <a href="https://optionsvisualizer.netlify.app/" target="_blank">Black-Scholes ↗</a>
+  </div>
+</footer>
+
+<script>
+// ── Default tickers ────────────────────────────────────
+const DEFAULTS = [
+  { ticker: 'AAPL', weight: 40 },
+  { ticker: 'NVDA', weight: 40 },
+  { ticker: 'SPY',  weight: 20 },
+];
+let selectedRange = '3y';
+let equityChart = null;
+
+// ── Ticker row management ──────────────────────────────
+function makeRow({ ticker = '', weight = '' } = {}) {
+  const row = document.createElement('div');
+  row.className = 'ticker-row';
+  row.innerHTML = `
+    <input type="text" placeholder="Ticker (e.g. AAPL)" value="${ticker}" maxlength="8" class="t-input" />
+    <div class="weight-wrap">
+      <input type="number" placeholder="%" value="${weight}" min="0" max="100" class="w-input" />
+    </div>
+    <button class="btn-remove" title="Remove">×</button>
+  `;
+  row.querySelector('.btn-remove').addEventListener('click', () => {
+    if (document.querySelectorAll('.ticker-row').length > 1) {
+      row.remove(); updateWeightSum();
+    }
+  });
+  row.querySelector('.w-input').addEventListener('input', updateWeightSum);
+  return row;
+}
+
+function initRows() {
+  const container = document.getElementById('ticker-rows');
+  DEFAULTS.forEach(d => container.appendChild(makeRow(d)));
+  updateWeightSum();
+}
+
+document.getElementById('btn-add-ticker').addEventListener('click', () => {
+  const rows = document.querySelectorAll('.ticker-row');
+  if (rows.length >= 5) return;
+  document.getElementById('ticker-rows').appendChild(makeRow());
+  updateWeightSum();
+});
+
+function updateWeightSum() {
+  const vals = [...document.querySelectorAll('.w-input')].map(i => parseFloat(i.value) || 0);
+  const sum = vals.reduce((a,b) => a+b, 0);
+  const el = document.getElementById('weight-sum');
+  el.textContent = sum.toFixed(0);
+  el.className = Math.abs(sum - 100) < 0.01 ? 'ok' : 'bad';
+}
+
+// ── Range buttons ──────────────────────────────────────
+document.querySelectorAll('.range-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedRange = btn.dataset.range;
+  });
+});
+
+// ── Log helper ─────────────────────────────────────────
+function log(html) {
+  const el = document.getElementById('log-out');
+  el.innerHTML += html + '\n';
+}
+function clearLog() { document.getElementById('log-out').innerHTML = ''; }
+
+// ── Finnhub historical candle fetch ───────────────────
+const FKEY = window.FINNHUB_KEY || '';
+
+async function fetchHistory(ticker, range) {
+  const years = parseInt(range); // "1Y"→1, "3Y"→3, etc.
+  const to    = Math.floor(Date.now() / 1000);
+  const from  = Math.floor(to - years * 365.25 * 86400);
+
+  const url = `https://finnhub.io/api/v1/stock/candle?symbol=${encodeURIComponent(ticker)}&resolution=M&from=${from}&to=${to}&token=${FKEY}`;
+  const r   = await fetch(url);
+  if (!r.ok) throw new Error(`Finnhub request failed for ${ticker}`);
+  const data = await r.json();
+
+  if (data.s === 'no_data' || !data.c || !data.t)
+    throw new Error(`No data found for ${ticker} — check the ticker symbol`);
+
+  const points = data.t
+    .map((t, i) => ({ date: new Date(t * 1000), close: data.c[i] }))
+    .filter(p => p.close != null && !isNaN(p.close));
+
+  if (points.length < 2) throw new Error(`Insufficient history for ${ticker}`);
+  return points;
+}
+
+// ── Align series to common dates ───────────────────────
+function alignSeries(seriesMap) {
+  const keys = Object.keys(seriesMap);
+  // Build intersection of month-year strings
+  const dateSets = keys.map(k =>
+    new Set(seriesMap[k].map(p => `${p.date.getFullYear()}-${p.date.getMonth()}`))
+  );
+  const common = [...dateSets[0]].filter(d => dateSets.every(s => s.has(d)));
+  common.sort();
+
+  const aligned = {};
+  keys.forEach(k => {
+    const lookup = {};
+    seriesMap[k].forEach(p => { lookup[`${p.date.getFullYear()}-${p.date.getMonth()}`] = p.close; });
+    aligned[k] = common.map(d => lookup[d]);
+  });
+  // labels
+  aligned.__labels = common.map(d => {
+    const [y, m] = d.split('-');
+    return new Date(+y, +m, 1).toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+  });
+  aligned.__n = common.length;
+  return aligned;
+}
+
+// ── Monthly returns ────────────────────────────────────
+function monthlyReturns(prices) {
+  const r = [];
+  for (let i = 1; i < prices.length; i++)
+    r.push((prices[i] - prices[i-1]) / prices[i-1]);
+  return r;
+}
+
+// ── Equity curve from returns ──────────────────────────
+function equityCurve(returns, initial) {
+  const curve = [initial];
+  returns.forEach(r => curve.push(curve[curve.length-1] * (1 + r)));
+  return curve;
+}
+
+// ── Sharpe ratio (annualized, monthly data, rf=4.5%/yr) ─
+function sharpe(returns) {
+  const rf = 0.045 / 12;
+  const excess = returns.map(r => r - rf);
+  const mean = excess.reduce((a,b) => a+b, 0) / excess.length;
+  const variance = excess.reduce((a,b) => a + (b-mean)**2, 0) / excess.length;
+  return mean / Math.sqrt(variance) * Math.sqrt(12);
+}
+
+// ── Max drawdown ───────────────────────────────────────
+function maxDD(curve) {
+  let peak = -Infinity, dd = 0;
+  for (const v of curve) {
+    if (v > peak) peak = v;
+    dd = Math.max(dd, (peak - v) / peak);
+  }
+  return dd;
+}
+
+// ── CAGR ───────────────────────────────────────────────
+function cagr(start, end, months) {
+  return Math.pow(end / start, 12 / months) - 1;
+}
+
+// ── MA crossover strategy ─────────────────────────────
+function maStrategy(prices, initial, fast=3, slow=9) {
+  // Simple: use 3-month and 9-month as proxies (monthly data)
+  const sma = (arr, n, i) => {
+    if (i < n-1) return null;
+    return arr.slice(i-n+1, i+1).reduce((a,b)=>a+b,0)/n;
+  };
+  const curve = [initial]; let holding = true;
+  for (let i = 1; i < prices.length; i++) {
+    const f = sma(prices, fast, i), s = sma(prices, slow, i);
+    if (f !== null && s !== null) holding = f > s;
+    const ret = (prices[i] - prices[i-1]) / prices[i-1];
+    curve.push(curve[curve.length-1] * (1 + (holding ? ret : 0)));
+  }
+  return curve;
+}
+
+// ── Format helpers ─────────────────────────────────────
+const pct = (v, dp=1) => (v >= 0 ? '+' : '') + (v*100).toFixed(dp) + '%';
+const fmt2 = v => v.toFixed(2);
+
+// ── Main backtest ──────────────────────────────────────
+async function runBacktest() {
+  // Read inputs
+  const rows = document.querySelectorAll('.ticker-row');
+  const holdings = [];
+  for (const row of rows) {
+    const t = row.querySelector('.t-input').value.trim().toUpperCase();
+    const w = parseFloat(row.querySelector('.w-input').value) / 100;
+    if (t && w > 0) holdings.push({ ticker: t, weight: w });
+  }
+  if (!holdings.length) return showError('Add at least one ticker with a weight.');
+  const totalW = holdings.reduce((a,b) => a+b.weight, 0);
+  if (Math.abs(totalW - 1) > 0.005) return showError(`Weights sum to ${(totalW*100).toFixed(0)}% — must equal 100%.`);
+
+  const initial = parseFloat(document.getElementById('initial-inv').value) || 10000;
+  const useMA   = document.getElementById('ma-toggle').checked;
+
+  // UI state
+  document.getElementById('btn-run').disabled = true;
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('error-box').style.display = 'none';
+  document.getElementById('loading').style.display = 'block';
+  clearLog();
+
+  const setMsg = m => { document.getElementById('loading-msg').textContent = m; };
+
+  try {
+    const seriesMap = {};
+    const tickers = [...new Set([...holdings.map(h => h.ticker), 'SPY'])];
+
+    for (const t of tickers) {
+      setMsg(`Fetching ${t}…`);
+      log(`<span class="log-dim">&gt;</span> FETCH <span class="log-acc">${t}</span>  range=${selectedRange}`);
+      seriesMap[t] = await fetchHistory(t, selectedRange);
+      log(`  ↳ <span class="log-ok">${seriesMap[t].length} months</span>  $${seriesMap[t][0].close.toFixed(2)} → $${seriesMap[t].at(-1).close.toFixed(2)}`);
+    }
+
+    setMsg('Computing portfolio…');
+    log(`\n<span class="log-dim">&gt;</span> ALIGN  common date intersection`);
+    const aligned = alignSeries(seriesMap);
+    const N = aligned.__n;
+    log(`  ↳ <span class="log-ok">${N} months</span> of common data (${aligned.__labels[0]} → ${aligned.__labels.at(-1)})`);
+
+    // Weighted monthly returns
+    log(`\n<span class="log-dim">&gt;</span> COMPUTE  portfolio returns`);
+    const portReturns = Array(N - 1).fill(0);
+    holdings.forEach(({ ticker, weight }) => {
+      const prices = aligned[ticker];
+      const r = monthlyReturns(prices);
+      r.forEach((v, i) => portReturns[i] += weight * v);
+      log(`  ${ticker.padEnd(6)} w=${(weight*100).toFixed(0).padStart(3)}%  CAGR ${pct(cagr(prices[0], prices.at(-1), N-1))}`);
+    });
+
+    const portCurve = equityCurve(portReturns, initial);
+    const spyCurve  = equityCurve(monthlyReturns(aligned['SPY']), initial);
+
+    const portSharpe = sharpe(portReturns);
+    const portDD     = maxDD(portCurve);
+    const portCAGR   = cagr(initial, portCurve.at(-1), N-1);
+    const portTotal  = (portCurve.at(-1) - initial) / initial;
+    const spyTotal   = (spyCurve.at(-1)  - initial) / initial;
+
+    log(`\n<span class="log-dim">&gt;</span> RESULTS`);
+    log(`  Total Return   <span class="log-acc">${pct(portTotal)}</span>  (SPY: ${pct(spyTotal)})`);
+    log(`  CAGR           <span class="log-acc">${pct(portCAGR)}</span>`);
+    log(`  Sharpe Ratio   <span class="log-acc">${fmt2(portSharpe)}</span>`);
+    log(`  Max Drawdown   <span class="${portDD > 0.2 ? 'log-warn' : 'log-ok'}">${pct(-portDD)}</span>`);
+
+    // MA strategy
+    let maCurve = null;
+    if (useMA) {
+      log(`\n<span class="log-dim">&gt;</span> MA STRATEGY  fast=3mo  slow=9mo`);
+      if (holdings.length === 1) {
+        maCurve = maStrategy(aligned[holdings[0].ticker], initial);
+        const maTotal = (maCurve.at(-1) - initial) / initial;
+        log(`  MA return  <span class="log-acc">${pct(maTotal)}</span>  vs buy-hold ${pct(portTotal)}`);
+      } else {
+        log(`  <span class="log-warn">MA strategy shown for first ticker only when multiple held</span>`);
+        maCurve = maStrategy(aligned[holdings[0].ticker], initial);
+      }
+    }
+
+    // Update metric cards
+    const setMetric = (id, val, cls, sub='') => {
+      const el = document.getElementById(id);
+      el.textContent = val; el.className = 'metric-val ' + cls;
+      if (sub) document.getElementById(id+'-sub').textContent = sub;
+    };
+    setMetric('m-total',    pct(portTotal), portTotal>=0?'up':'down',
+              `vs. SPY ${pct(spyTotal)}`);
+    setMetric('m-cagr',     pct(portCAGR,1), portCAGR>=0?'up':'down',
+              `over ${Math.round((N-1)/12)} year${Math.round((N-1)/12)===1?'':'s'}`);
+    setMetric('m-sharpe',   fmt2(portSharpe),
+              portSharpe>1?'up':portSharpe<0?'down':'neutral',
+              portSharpe>1?'Strong':'Moderate');
+    setMetric('m-drawdown', pct(-portDD), 'down', 'Peak-to-trough');
+
+    // Chart labels (include first point)
+    const chartLabels = [aligned.__labels[0], ...aligned.__labels];
+
+    // Draw chart
+    if (equityChart) equityChart.destroy();
+    const ctx = document.getElementById('equity-chart').getContext('2d');
+    const datasets = [
+      {
+        label: 'Portfolio',
+        data: portCurve,
+        borderColor: '#1d4ed8',
+        borderWidth: 2, pointRadius: 0, tension: .35,
+        fill: { target: 'origin', above: 'rgba(29,78,216,.06)' },
+      },
+      {
+        label: 'S&P 500',
+        data: spyCurve,
+        borderColor: '#9ca3af',
+        borderWidth: 1.5, pointRadius: 0, tension: .35,
+        borderDash: [4, 4],
+      },
+    ];
+    if (maCurve) {
+      datasets.push({
+        label: 'MA Strategy',
+        data: maCurve,
+        borderColor: '#f59e0b',
+        borderWidth: 1.5, pointRadius: 0, tension: .35,
+      });
+      document.getElementById('legend-ma').style.display = 'flex';
+    } else {
+      document.getElementById('legend-ma').style.display = 'none';
+    }
+
+    equityChart = new Chart(ctx, {
+      type: 'line',
+      data: { labels: chartLabels, datasets },
+      options: {
+        responsive: true,
+        animation: { duration: 400 },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: 'rgba(17,17,17,.96)',
+            borderColor: 'rgba(229,231,235,.2)', borderWidth: 1,
+            titleColor: '#9ca3af', bodyColor: '#fff',
+            callbacks: {
+              label: item => `  ${item.dataset.label}: $${item.raw.toLocaleString('en-US', {maximumFractionDigits:0})}`,
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'rgba(0,0,0,.04)', drawTicks: false },
+            border: { color: '#e5e7eb' },
+            ticks: { color: '#9ca3af', maxTicksLimit: 8, font: { family: 'Inter', size: 11 } },
+          },
+          y: {
+            grid: { color: 'rgba(0,0,0,.04)', drawTicks: false },
+            border: { color: '#e5e7eb' },
+            ticks: {
+              color: '#9ca3af', font: { family: 'Inter', size: 11 },
+              callback: v => '$' + v.toLocaleString('en-US', {maximumFractionDigits:0}),
+            }
+          }
+        }
+      }
+    });
+
+    log(`\n<span class="log-ok">✓ Done</span>`);
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  } catch(e) {
+    document.getElementById('loading').style.display = 'none';
+    showError(e.message || 'Failed to fetch data. Check ticker symbols and try again.');
+    log(`\n<span class="log-warn">✗ Error: ${e.message}</span>`);
+    document.getElementById('results').style.display = 'block';
+  } finally {
+    document.getElementById('btn-run').disabled = false;
+  }
+}
+
+function showError(msg) {
+  const box = document.getElementById('error-box');
+  document.getElementById('error-msg').textContent = '⚠ ' + msg;
+  box.style.display = 'block';
+}
+
+document.getElementById('btn-run').addEventListener('click', runBacktest);
+initRows();
+
+// ── Rain ambience (Web Audio API — pink noise synthesis) ─
+(function() {
+  let ctx = null, source = null, gainNode = null, playing = false;
+
+  function buildRain() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const seconds = 8;
+    const buf = ctx.createBuffer(2, ctx.sampleRate * seconds, ctx.sampleRate);
+
+    // Pink noise (Kellett's method) — sounds much more like rain than white noise
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+      for (let i = 0; i < data.length; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99886*b0 + w*0.0555179; b1 = 0.99332*b1 + w*0.0750759;
+        b2 = 0.96900*b2 + w*0.1538520; b3 = 0.86650*b3 + w*0.3104856;
+        b4 = 0.55000*b4 + w*0.5329522; b5 = -0.7616*b5 - w*0.0168980;
+        data[i] = (b0+b1+b2+b3+b4+b5+b6+w*0.5362) * 0.11;
+        b6 = w * 0.115926;
+      }
+    }
+
+    source = ctx.createBufferSource();
+    source.buffer = buf;
+    source.loop = true;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2400;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 120;
+
+    gainNode = ctx.createGain();
+    gainNode.gain.value = 0;
+
+    source.connect(lp); lp.connect(hp); hp.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    source.start(0);
+  }
+
+  const btn   = document.getElementById('rain-btn');
+  const label = document.getElementById('rain-label');
+
+  btn.addEventListener('click', async () => {
+    if (!ctx) buildRain();
+    await ctx.resume();  // must await — gain ramps fire after context unblocks
+    const t = ctx.currentTime;
+    if (!playing) {
+      gainNode.gain.cancelScheduledValues(t);
+      gainNode.gain.setValueAtTime(gainNode.gain.value, t);
+      gainNode.gain.linearRampToValueAtTime(0.55, t + 2);
+      playing = true;
+      btn.classList.add('active');
+      label.textContent = 'Rain On';
+    } else {
+      gainNode.gain.cancelScheduledValues(t);
+      gainNode.gain.setValueAtTime(gainNode.gain.value, t);
+      gainNode.gain.linearRampToValueAtTime(0, t + 1.5);
+      playing = false;
+      btn.classList.remove('active');
+      label.textContent = 'Rain';
+    }
+  });
+})();
+</script>
+</body>
+</html>
